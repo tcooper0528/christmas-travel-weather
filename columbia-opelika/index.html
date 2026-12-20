@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Travel Weather — Columbia to Opelika</title>
+<style>
+  :root{--bg:#0f2a3d;--card:#ffffff;--ink:#173042;--muted:#5b7285;--accent:#b5342c;--green:#1e7a4f;--gold:#c98a1b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#0f2a3d,#1b4a66);color:var(--ink);min-height:100vh}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+  header{color:#fff;text-align:center;padding:18px 8px 6px}
+  header h1{margin:0 0 6px;font-size:1.7rem;line-height:1.2}
+  header p{margin:4px 0;color:#cfe3ef}
+  .verdict{background:#fff;border-radius:14px;padding:16px 18px;margin:16px 0;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+  .verdict h2{margin:0 0 6px;font-size:1.15rem}
+  .verdict p{margin:0;color:var(--muted);line-height:1.45}
+  .day{margin:22px 0 10px;color:#fff;font-size:1.25rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .card{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  .card h3{margin:0 0 2px;font-size:1.05rem}
+  .cond{color:var(--muted);margin:0 0 10px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid #e6edf2;font-size:.95rem}
+  .row b{font-variant-numeric:tabular-nums}
+  .rain-low{color:var(--green)} .rain-mid{color:var(--gold)} .rain-high{color:var(--accent)}
+  .bar{height:8px;background:#e6edf2;border-radius:99px;overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;background:#3d7ea6;border-radius:99px}
+  button{display:block;margin:18px auto 0;background:#fff;color:var(--bg);border:0;border-radius:99px;padding:12px 26px;font-size:1rem;font-weight:600;cursor:pointer}
+  footer{color:#cfe3ef;text-align:center;font-size:.85rem;margin-top:22px;line-height:1.5}
+  .err{background:#fff3f2;border:1px solid #e5b4b0;border-radius:14px;padding:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎄 Christmas Travel Weather</h1>
+    <p>Columbia, Tennessee → Opelika, Alabama</p>
+    <p>Down Thursday, December 24 · Home Friday, December 25</p>
+  </header>
+  <div id="app"><div class="verdict"><h2>Loading the latest forecast…</h2><p>Checking each stop along the route.</p></div></div>
+  <button id="refresh" type="button">↻ Update forecast</button>
+  <footer id="stamp">Forecast data: Open-Meteo. Check conditions again before you leave, and drive safe. Merry Christmas! ❤️</footer>
+</div>
+<script>
+const STOPS=[
+ {name:"Columbia, TN",lat:35.62,lon:-87.04,note:"Start / home"},
+ {name:"Huntsville, AL",lat:34.73,lon:-86.59,note:"I-65"},
+ {name:"Birmingham, AL",lat:33.52,lon:-86.80,note:"I-65 / US-280"},
+ {name:"Sylacauga, AL",lat:33.17,lon:-86.25,note:"US-280"},
+ {name:"Opelika, AL",lat:32.65,lon:-85.38,note:"Home for Christmas"}
+];
+const DAYS=[
+ {date:"2026-12-24",label:"Thursday, December 24 — driving down"},
+ {date:"2026-12-25",label:"Friday, December 25 — driving home (leaving ~1:00 PM)"}
+];
+const CODES={0:"Clear sky",1:"Mainly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Fog",51:"Light drizzle",53:"Drizzle",55:"Drizzle",56:"Freezing drizzle",57:"Freezing drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",80:"Light showers",81:"Showers",82:"Heavy showers",85:"Snow showers",86:"Snow showers",95:"Thunderstorms",96:"Thunderstorms with hail",99:"Thunderstorms with hail"};
+const icon=c=>c===0?"☀️":c<=2?"🌤️":c===3?"☁️":c===45||c===48?"🌫️":(c>=71&&c<=77)||c===85||c===86?"❄️":c>=95?"⛈️":"🌧️";
+const rainClass=p=>p==null?"":p<30?"rain-low":p<60?"rain-mid":"rain-high";
+
+async function load(){
+  const app=document.getElementById("app");
+  app.innerHTML='<div class="verdict"><h2>Loading the latest forecast…</h2><p>Checking each stop along the route.</p></div>';
+  try{
+    const results=await Promise.all(STOPS.map(async s=>{
+      const u=`https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}`+
+        `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max`+
+        `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date=2026-12-24&end_date=2026-12-25`;
+      const r=await fetch(u); if(!r.ok) throw new Error(s.name);
+      return {stop:s,daily:(await r.json()).daily};
+    }));
+    const avg=di=>results.reduce((a,r)=>a+(r.daily.precipitation_probability_max[di]??0),0)/results.length;
+    const a0=avg(0),a1=avg(1);
+    let html=`<div class="verdict"><h2>The drive at a glance</h2>`+
+      `<p>Average rain chance along the route: <b>${Math.round(a0)}%</b> driving down Thursday, `+
+      `<b>${Math.round(a1)}%</b> heading home Friday. That can shift as the days get closer — tap Update forecast before you roll.</p></div>`;
+    DAYS.forEach((day,di)=>{
+      html+=`<h2 class="day">${day.label}</h2><div class="grid">`;
+      const stops=di===0?results:[...results].reverse();
+      stops.forEach(({stop,daily})=>{
+        const code=daily.weather_code[di],rain=daily.precipitation_probability_max[di];
+        html+=`<div class="card"><h3>${icon(code)} ${stop.name}</h3><p class="cond">${CODES[code]||"—"} · ${stop.note}</p>`+
+          `<div class="row"><span>High / Low</span><b>${Math.round(daily.temperature_2m_max[di])}° / ${Math.round(daily.temperature_2m_min[di])}°F</b></div>`+
+          `<div class="row"><span>Rain chance</span><b class="${rainClass(rain)}">${rain==null?"—":rain+"%"}</b></div>`+
+          `<div class="row"><span>Wind</span><b>${Math.round(daily.wind_speed_10m_max[di])} mph, gusts ${Math.round(daily.wind_gusts_10m_max[di])}</b></div>`+
+          `<div class="bar"><i style="width:${rain??0}%"></i></div></div>`;
+      });
+      html+=`</div>`;
+    });
+    app.innerHTML=html;
+    document.getElementById("stamp").innerHTML=
+      `Updated ${new Date().toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}. `+
+      `Forecast data: Open-Meteo. Check conditions again before you leave, and drive safe. Merry Christmas! ❤️`;
+  }catch(e){
+    app.innerHTML='<div class="err"><h2>Couldn\'t load the forecast</h2><p>Check your connection and tap Update forecast to try again.</p></div>';
+  }
+}
+document.getElementById("refresh").addEventListener("click",load);
+load();
+</script>
+</body>
+</html>
